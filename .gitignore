@@ -1,0 +1,31 @@
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+*.pyo
+*.pyd
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*.orig
+# build / cache
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+eggs/
+.eggs/
+*.egg-info/
+pip-wheel-metadata/
+# virtual envs
+venv/
+.venv/
+env/
+.env/
+ENV/
+.idea/
+.vscode/
+

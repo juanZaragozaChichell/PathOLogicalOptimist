@@ -1,0 +1,4 @@
+video_stuff/frames_metrics/** filter=lfs diff=lfs merge=lfs -text
+video_stuff/heatmaps/** filter=lfs diff=lfs merge=lfs -text
+video_stuff/evolution.png filter=lfs diff=lfs merge=lfs -text
+video_stuff/frames/** filter=lfs diff=lfs merge=lfs -text
