@@ -11,11 +11,10 @@ from itertools import chain
 import numpy as np
 import open3d as o3d
 from scipy.optimize import differential_evolution
-# from point_milling_6 import *
 from scipy.interpolate import CubicSpline
 from scipy.spatial import Delaunay
 from scipy.integrate import quad as integral
-from point_milling_meshes import *
+from point_milling_backend_meshes import *
 # from point_milling_meshes import *
 #%% auxiliar functions
 def flatten_data(data):
@@ -691,70 +690,9 @@ class MachiningParametersMesh:
         normals = self.surface.normal(XY)
         return (Z, normals)
 
-
     def error_measure_per_vertex(self):
         """
-        Equivalent to error_measure_per_triangle_open3d, but faster. Care should be taken when very
-        complex geometries are used since it could return wrong results. In those scenarios,
-        error_measure_per_triangle_open3d is preferred.
-
-        Returns:
-        -------
-        np.ndarray
-            An array of distances representing the error at each triangle centroid.
-        """
-        # create the mesh and convert into the t thing
-        # mesh = self.concatenated_envelopes_fun(method = 'by_excess')
-        mesh = self.concatenated_envelopes_fun(method = 'from0to1')
-
-        mesh2 = o3d.t.geometry.TriangleMesh.from_legacy(mesh)
-        scene = o3d.t.geometry.RaycastingScene()
-        mesh_id = scene.add_triangles(mesh2)
-
-        # create the first intersections
-        # We move the start of the rays down
-        # This way, since (unless something horrible happens) the envelopes cannot be further away than 2*R
-        # The first intersection should be the one we are looking for
-        
-        ray_directions  = self.vertex_normals
-        ray_origins = self.surface_vertices - 2*self.R*ray_directions
-        C = np.hstack((ray_origins, ray_directions))
-
-        # intersect the gauging
-        rays = o3d.core.Tensor(C,
-                            dtype=o3d.core.Dtype.Float32)
-
-        ans1 = scene.cast_rays(rays)
-        A = ans1['t_hit'].numpy()
-                
-        # t_hit has the distance from ray_origins - 2*R*ray_directions to the intersection.
-        # That means that the intersection point is ray_origins + t_hit * ray_directions
-        # intersection_points = ray_origins + A.reshape(-1,1) * ray_directions
-        # # Now we have to get the signed distance with respect to the surface
-        # signs = np.sign(
-        #     check_plane_side(point_to_check=intersection_points,
-        #         normal_vector=ray_directions,
-        #         point_in_plane=machining_object.surface_centroids)
-        #                 )
-        
-        # A = A*signs
-        A = A - 2*self.R 
-        # There might be some rays that do not hit the mesh
-        # For those points, the distance is infinity.
-        # We want to correct that to a high value but not too high.
-        distances = np.where(np.isfinite(A), A, 1000)
-        return distances
-
-    def error_measure_per_vertex2(self):
-        """
-        Equivalent to error_measure_per_triangle_open3d, but faster. Care should be taken when very
-        complex geometries are used since it could return wrong results. In those scenarios,
-        error_measure_per_triangle_open3d is preferred.
-
-        Returns:
-        -------
-        np.ndarray
-            An array of distances representing the error at each triangle centroid.
+        Measures machining error per vertex using raycasting techniques in Open3D.
         """
         # create the mesh and convert into the t thing
         # mesh = self.concatenated_envelopes_fun(method = 'by_excess')
@@ -797,49 +735,7 @@ class MachiningParametersMesh:
         # We want to correct that to a high value but not too high.
         distances = np.where(np.isfinite(A), A, 1000)
         return distances
-    
-    def error_measure_per_vertex3(self):
-        """
-        Equivalent to error_measure_per_triangle_open3d, but faster. Care should be taken when very
-        complex geometries are used since it could return wrong results. In those scenarios,
-        error_measure_per_triangle_open3d is preferred.
 
-        Returns:
-        -------
-        np.ndarray
-            An array of distances representing the error at each triangle centroid.
-        """
-        # create the mesh and convert into the t thing
-        # mesh = self.concatenated_envelopes_fun(method = 'by_excess')
-        mesh = self.concatenated_envelopes_fun(method = 'from0to1')
-
-        mesh2 = o3d.t.geometry.TriangleMesh.from_legacy(mesh)
-        scene = o3d.t.geometry.RaycastingScene()
-        mesh_id = scene.add_triangles(mesh2)
-
-        # create the first intersections
-        # We move the start of the rays down
-        # This way, since (unless something horrible happens) the envelopes cannot be further away than 2*R
-        # The first intersection should be the one we are looking for
-        
-        ray_directions  = self.uniform_normals
-        ray_origins = self.uniform_vertices - 2*self.R*ray_directions
-        C = np.hstack((ray_origins, ray_directions))
-
-        # intersect the gauging
-        rays = o3d.core.Tensor(C,
-                            dtype=o3d.core.Dtype.Float32)
-
-        ans1 = scene.cast_rays(rays)
-        A = ans1['t_hit'].numpy()
-        A = A - 2*self.R 
-        # There might be some rays that do not hit the mesh
-        # For those points, the distance is infinity.
-        # We want to correct that to a high value but not too high.
-        distances = np.where(np.isfinite(A), A, 1000)
-        return distances
-    
-    def error_measure_per_triangle(self):
         """
         Equivalent to error_measure_per_triangle_open3d, but faster. Care should be taken when very
         complex geometries are used since it could return wrong results. In those scenarios,

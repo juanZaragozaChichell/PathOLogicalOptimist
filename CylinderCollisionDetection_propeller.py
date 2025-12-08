@@ -1,5 +1,5 @@
 r"""
-Collision detection routines for shanks/cylinders against arbitrary triangle meshes (propeller variant).
+Collision detection routines for cylinders/cylinders against arbitrary triangle meshes (propeller variant).
 This adapts the SPM2024 collision machinery to meshes that are not confined to the unit square.
 
 Modules:
@@ -8,11 +8,11 @@ Modules:
 import numpy as np
 
 # index columns for information_matrix
-index_of_is_shank_colliding = 0
-index_of_shank_index = 1
+index_of_is_cylinder_colliding = 0
+index_of_cylinder_index = 1
 index_of_bottom = 2
 index_of_top = 3
-index_of_list_of_points_in_shank = 4
+index_of_list_of_points_in_cylinder = 4
 index_of_list_of_footpoints = 5
 index_of_list_of_safe_distances = 6
 index_of_collision_indices = 7
@@ -57,93 +57,92 @@ def signs_points_to_surface(points, footpoints, vectors):
 
 class MultipleCylinders:
     r"""
-    Collision detection manager for sets of shanks/cylinders against a triangle mesh.
+    Collision detection manager for sets of cylinders/cylinders against a triangle mesh.
 
     Parameters
     ----------
-    set_of_shanks : np.ndarray
-        Array of shape ``(N, 2, 3)`` with bottom and top points describing each shank axis.
+    set_of_cylinders : np.ndarray
+        Array of shape ``(N, 2, 3)`` with bottom and top points describing each cylinder axis.
     mesh : open3d.geometry.TriangleMesh
-        Mesh potentially intersecting the shanks.
+        Mesh potentially intersecting the cylinders.
     scene : open3d.t.geometry.RaycastingScene
         Raycasting scene built from the mesh, used to query closest points.
     R : float
-        Radius of every shank.
+        Radius of every cylinder.
 
     Attributes
     ----------
     bottoms : np.ndarray
-        Starting points of each shank.
+        Starting points of each cylinder.
     tops : np.ndarray
-        Ending points of each shank.
+        Ending points of each cylinder.
     axis_vector : np.ndarray
-        Direction vectors from top to bottom for every shank.
+        Direction vectors from top to bottom for every cylinder.
     L : float
-        Length of the axis vector (assumed uniform across shanks).
+        Length of the axis vector (assumed uniform across cylinders).
     unitary_vectors : np.ndarray
-        Normalized axis vectors for each shank.
+        Normalized axis vectors for each cylinder.
     """
 
-    def __init__(self, set_of_shanks, mesh, scene, R):
+    def __init__(self, set_of_cylinders, mesh, scene, R):
         r"""
-        Initialize the collision manager with shank geometry and mesh context.
+        Initialize the collision manager with cylinder geometry and mesh context.
 
         Parameters
         ----------
-        set_of_shanks : np.ndarray
+        set_of_cylinders : np.ndarray
             Array of shape ``(N, 2, 3)`` where each row stores the bottom and
-            top points of a shank.
+            top points of a cylinder.
         mesh : open3d.geometry.TriangleMesh
             Triangle mesh to test collisions against.
         scene : open3d.t.geometry.RaycastingScene
             Raycasting scene built from ``mesh`` for closest-point queries.
         R : float
-            Radius of the shanks, defining the safety envelope around each
-            axis segment.
+            Radius of the cylinders, defining the safety envelope around each axis segment.
 
         Attributes
         ----------
         bottoms : np.ndarray
-            Bottom points of each shank (from ``set_of_shanks``).
+            Bottom points of each cylinder (from ``set_of_cylinders``).
         tops : np.ndarray
-            Top points of each shank (from ``set_of_shanks``).
+            Top points of each cylinder (from ``set_of_cylinders``).
         axis_vector : np.ndarray
-            Vectors pointing from top to bottom for every shank.
+            Vectors pointing from top to bottom for every cylinder.
         L : float
-            Length of the axis vector (assumed identical for all shanks).
+            Length of the axis vector (assumed identical for all cylinders).
         unitary_vectors : np.ndarray
-            Normalized axis vectors for each shank.
+            Normalized axis vectors for each cylinder.
         """
-        self.set_of_shanks = set_of_shanks
+        self.set_of_cylinders = set_of_cylinders
         self.mesh = mesh
         self.scene = scene
         self.R = R
-        self.bottoms = self.set_of_shanks[:,0]
-        self.tops = self.set_of_shanks[:,1]
+        self.bottoms = self.set_of_cylinders[:,0]
+        self.tops = self.set_of_cylinders[:,1]
         self.axis_vector = self.bottoms - self.tops
         self.L = np.linalg.norm(self.axis_vector[0])
         self.unitary_vectors = (1/self.L)*self.axis_vector
 
      
     def distance_to_axis(self, points, working_indices):
-        r"""Compute perpendicular distances from points to shank axes.
+        r"""Compute perpendicular distances from points to cylinder axes.
 
-        Given a set of 3D points and corresponding shank indices, this returns
+        Given a set of 3D points and corresponding cylinder indices, this returns
         the shortest distance from each point to the axis of its associated
-        shank.
+        cylinder.
 
         Parameters
         ----------
         points : np.ndarray
             Array of shape ``(n, 3)`` containing the query points.
         working_indices : np.ndarray
-            Indices selecting which shank each point corresponds to.
+            Indices selecting which cylinder each point corresponds to.
 
         Returns
         -------
         distances : np.ndarray
             Array of shape ``(n,)`` with the orthogonal distance from each
-            point to its shank axis.
+            point to its cylinder axis.
 
         Notes
         -----
@@ -152,11 +151,11 @@ class MultipleCylinders:
         """
         working_tops = self.tops[working_indices] # select approriate tops
         working_unitary_vectors = self.unitary_vectors[working_indices] # select appropriate unitary vectors
-        # compute the points in the shank that are perpendicular to the input points
-        parameters_in_shank = np.einsum('ij,ij->i', working_unitary_vectors, points - working_tops) # the parameter on the shank is given by <footpoint -top, unit_vector>
-        points_in_shank  = working_tops + (parameters_in_shank*working_unitary_vectors.T).T # point = top + paremeter*unit_vector
+        # compute the points in the cylinder that are perpendicular to the input points
+        parameters_in_cylinder = np.einsum('ij,ij->i', working_unitary_vectors, points - working_tops) # the parameter on the cylinder is given by <footpoint -top, unit_vector>
+        points_in_cylinder  = working_tops + (parameters_in_cylinder*working_unitary_vectors.T).T # point = top + paremeter*unit_vector
         #finally, compute the distances
-        distances = np.linalg.norm(points_in_shank - points, axis=1) # self explanatory
+        distances = np.linalg.norm(points_in_cylinder - points, axis=1) # self explanatory
         return distances
 
      
@@ -166,7 +165,7 @@ class MultipleCylinders:
 
         Implements the SPM2024 criterion: for each query point, retrieve the
         closest footpoint on the mesh, measure signed distance relative to the
-        surface normal and to the shank axis, and classify the point as
+        surface normal and to the cylinder axis, and classify the point as
         colliding, non-colliding, or undetermined.
 
         Parameters
@@ -174,7 +173,7 @@ class MultipleCylinders:
         list_of_points : list or np.ndarray
             Array-like collection of 3D points to test.
         working_indices : list or np.ndarray
-            Indices mapping each query point to its corresponding shank.
+            Indices mapping each query point to its corresponding cylinder.
 
         Returns
         -------
@@ -187,12 +186,12 @@ class MultipleCylinders:
         footpoints : np.ndarray
             Closest points on the mesh for each query point.
         safe_distances : np.ndarray
-            Signed safety margins (surface distance minus shank radius).
+            Signed safety margins (surface distance minus cylinder radius).
 
         Notes
         -----
         - Uses the raycasting scene to obtain closest points.
-        - Considers footpoint position relative to the cutting plane and shank
+        - Considers footpoint position relative to the cutting plane and cylinder
           axis to determine collision state.
         """
         
@@ -228,9 +227,9 @@ class MultipleCylinders:
         # signs_point_to_surface[(signs_point_to_surface < 0) & are_footpoints_on_boundary] *= -1  
 
         safe_distances = signs_point_to_surface*distances - self.R # get safe distance for the safe balls
-        distances_to_shanks = self.distance_to_axis(footpoints, working_indices) # get distance to the shanks
-        # distances_to_shanks < self.R - 0.000125 aims to avoid collision detection with footpoints that lie on the cutting tool
-        collision_index[np.logical_and(np.logical_or( safe_distances < 0,  distances_to_shanks < self.R - 0.000125), collision_index != -1)  ] = 0
+        distances_to_cylinders = self.distance_to_axis(footpoints, working_indices) # get distance to the cylinders
+        # distances_to_cylinders < self.R - 0.000125 aims to avoid collision detection with footpoints that lie on the cutting tool
+        collision_index[np.logical_and(np.logical_or( safe_distances < 0,  distances_to_cylinders < self.R - 0.000125), collision_index != -1)  ] = 0
         # if the footpoint lies on the cutting edge, the tool is non colliding either
         # the previous computations have made sure that the footpoint does not lie inside the cylinder, nor below the cutting plane
         # hence we can check if it is in the cutting edge by measuring the distace with a threshold
@@ -262,7 +261,7 @@ class MultipleCylinders:
         list_of_points : list or np.ndarray
             Array-like collection of 3D points to test.
         working_indices : list or np.ndarray
-            Indices mapping each query point to its corresponding shank.
+            Indices mapping each query point to its corresponding cylinder.
 
         Returns
         -------
@@ -275,7 +274,7 @@ class MultipleCylinders:
         footpoints : np.ndarray
             Closest points on the mesh for each query point.
         safe_distances : np.ndarray
-            Signed safety margins (surface distance minus shank radius).
+            Signed safety margins (surface distance minus cylinder radius).
 
         Notes
         -----
@@ -316,9 +315,9 @@ class MultipleCylinders:
         # signs_point_to_surface[(signs_point_to_surface < 0) & are_footpoints_on_boundary] *= -1  
 
         safe_distances = signs_point_to_surface*distances - self.R # get safe distance for the safe balls
-        # distances_to_shanks = self.distance_to_axis(footpoints, working_indices) # get distance to the shanks
-        # # distances_to_shanks < self.R - 0.000125 aims to avoid collision detection with footpoints that lie on the cutting tool
-        # collision_index[np.logical_and(np.logical_or( safe_distances < 0,  distances_to_shanks < self.R - 0.000125), collision_index != -1)  ] = 0
+        # distances_to_cylinders = self.distance_to_axis(footpoints, working_indices) # get distance to the cylinders
+        # # distances_to_cylinders < self.R - 0.000125 aims to avoid collision detection with footpoints that lie on the cutting tool
+        # collision_index[np.logical_and(np.logical_or( safe_distances < 0,  distances_to_cylinders < self.R - 0.000125), collision_index != -1)  ] = 0
         # if the footpoint lies on the cutting edge, the tool is non colliding either
         # the previous computations have made sure that the footpoint does not lie inside the cylinder, nor below the cutting plane
         # hence we can check if it is in the cutting edge by measuring the distace with a threshold
@@ -340,24 +339,24 @@ class MultipleCylinders:
      
     def get_next_points(self, information_matrix, working_indices):
         r"""
-        Advance sampling along shank axes using the last safe distances.
+        Advance sampling along cylinder axes using the last safe distances.
 
         Parameters
         ----------
         information_matrix : np.ndarray
-            Table storing per-shank histories (points, footpoints, safe
+            Table storing per-cylinder histories (points, footpoints, safe
             distances, collision labels, iterations).
         working_indices : np.ndarray
-            Indices of shanks to advance.
+            Indices of cylinders to advance.
 
         Returns
         -------
         np.ndarray
             Next set of points to evaluate, obtained by stepping from the last
-            sampled point along the shank direction by the last safe distance.
+            sampled point along the cylinder direction by the last safe distance.
         """
-        # from the lists of points in the shank, get only the last one for each considered shank
-        list_of_points = np.array(information_matrix[working_indices, index_of_list_of_points_in_shank].tolist())[:, -1]
+        # from the lists of points in the cylinder, get only the last one for each considered cylinder
+        list_of_points = np.array(information_matrix[working_indices, index_of_list_of_points_in_cylinder].tolist())[:, -1]
         list_of_vectors = self.unitary_vectors[working_indices]
         list_of_safe_distances = np.array(information_matrix[working_indices, index_of_list_of_safe_distances].tolist())[:, -1]
         return list_of_points + list_of_safe_distances[:, np.newaxis]*list_of_vectors
@@ -365,10 +364,10 @@ class MultipleCylinders:
     #! BASE
     def collision_detection_no_gaps_not_inside(self):
         r"""
-        Iteratively classify shank collisions without inside-axis checks.
+        Iteratively classify cylinder collisions without inside-axis checks.
 
-        Starts with all shanks labeled unknown ('?') and advances along each
-        shank using safe-sphere evaluations until every shank is classified or a
+        Starts with all cylinders labeled unknown ('?') and advances along each
+        cylinder using safe-sphere evaluations until every cylinder is classified or a
         collision is found.
 
         Returns
@@ -376,17 +375,17 @@ class MultipleCylinders:
         tuple
             ``(iterations, information_matrix)`` where ``iterations`` is the
             number of refinement steps performed and ``information_matrix`` is
-            the per-shank table of points, footpoints, safe distances, labels,
+            the per-cylinder table of points, footpoints, safe distances, labels,
             and iteration history.
 
         Information Matrix Structure
         ----------------------------
         Each row stores:
             0. Collision State ('?', True, False)
-            1. Shank Index
-            2. Shank Bottom (3D)
-            3. Shank Top (3D)
-            4. List of Points sampled along the shank
+            1. cylinder Index
+            2. cylinder Bottom (3D)
+            3. cylinder Top (3D)
+            4. List of Points sampled along the cylinder
             5. List of Footpoints on the mesh
             6. List of Safe Distances
             7. Collision Indices per sampled point
@@ -396,7 +395,7 @@ class MultipleCylinders:
         -------
         1. Initialize the information matrix.
         2. Evaluate tops with :meth:`compute_safe_spheres_not_inside_check`.
-        3. Advance points along each undecided shank using
+        3. Advance points along each undecided cylinder using
            :meth:`get_next_points` and re-evaluate until all are classified or
            an early collision is detected.
 
@@ -412,28 +411,28 @@ class MultipleCylinders:
         iteracion = 0
         iteration = list(iteracion*np.ones(len(self.tops)).astype(int))
         # indices to work with
-        working_indices = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+        working_indices = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
         
         list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances= self.compute_safe_spheres_not_inside_check(self.tops, working_indices)
         
         # place the information in an iterable so that we can easilly change the info in the information matrix
         attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
         # modify the information
-        for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+        for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
             # we iterate over the attributes we want to modify
             # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
             information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[:, index_of_attribute] , attribute)]
-        # set shanks to colliding or noncolliding depending on the value of the first top
+        # set cylinders to colliding or noncolliding depending on the value of the first top
         for i, val in zip([0, -1], [True, False]):
-            information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_shank_colliding] = val
+            information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_cylinder_colliding] = val
         
-        while (np.any(information_matrix[:,index_of_is_shank_colliding] == '?') and np.all(information_matrix[:,index_of_is_shank_colliding] != True)) and iteracion < 100:
-            # hte loop iterates while there are shanks whose collidingness has not been decided yet and there are no colliding shanks found
+        while (np.any(information_matrix[:,index_of_is_cylinder_colliding] == '?') and np.all(information_matrix[:,index_of_is_cylinder_colliding] != True)) and iteracion < 100:
+            # hte loop iterates while there are cylinders whose collidingness has not been decided yet and there are no colliding cylinders found
             iteracion += 1
             
             # indices to work with
             #   they are selected to be those as not labeled as False yet. They need to be int.
-            working_indices      = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+            working_indices      = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
             # list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
             list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
             list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances = self.compute_safe_spheres_not_inside_check(list_of_points_prev, working_indices)
@@ -441,16 +440,16 @@ class MultipleCylinders:
             # first of all, set the ones with -1 to False
             list_of_collision_index = list_of_collision_index.astype(int)
             if list_of_collision_index[list_of_collision_index == -1].tolist():
-                information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_shank_colliding] = False
+                information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_cylinder_colliding] = False
             
             if list_of_collision_index[list_of_collision_index == 0].tolist():
-                information_matrix[working_indices[list_of_collision_index == 0], index_of_is_shank_colliding] = True
+                information_matrix[working_indices[list_of_collision_index == 0], index_of_is_cylinder_colliding] = True
             
             # add now the information to every index
             iteration = list(iteracion*np.ones(len(list_of_points)).astype(int))
             attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
             # modify the information
-            for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+            for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
                 # we iterate over the attributes we want to modify
                 # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
                 information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[working_indices, index_of_attribute] , attribute)]
@@ -460,10 +459,10 @@ class MultipleCylinders:
     #! BASE
     def collision_detection_no_gaps(self):
         r"""
-        Iteratively classify shank collisions with full inside-axis checks.
+        Iteratively classify cylinder collisions with full inside-axis checks.
 
-        Starts all shanks as unknown ('?') and repeatedly evaluates points along
-        each shank via :meth:`compute_safe_spheres` until every shank is
+        Starts all cylinders as unknown ('?') and repeatedly evaluates points along
+        each cylinder via :meth:`compute_safe_spheres` until every cylinder is
         classified or a collision is detected.
 
         Returns
@@ -471,17 +470,17 @@ class MultipleCylinders:
         tuple
             ``(iterations, information_matrix)`` where ``iterations`` is the
             number of refinement steps performed and ``information_matrix`` is
-            the per-shank table of points, footpoints, safe distances, labels,
+            the per-cylinder table of points, footpoints, safe distances, labels,
             and iteration history.
 
         Information Matrix Structure
         ----------------------------
         Each row stores:
             0. Collision State ('?', True, False)
-            1. Shank Index
-            2. Shank Bottom (3D)
-            3. Shank Top (3D)
-            4. List of Points sampled along the shank
+            1. cylinder Index
+            2. cylinder Bottom (3D)
+            3. cylinder Top (3D)
+            4. List of Points sampled along the cylinder
             5. List of Footpoints on the mesh
             6. List of Safe Distances
             7. Collision Indices per sampled point
@@ -491,7 +490,7 @@ class MultipleCylinders:
         -------
         1. Initialize the information matrix.
         2. Evaluate tops with :meth:`compute_safe_spheres`.
-        3. Advance points along each undecided shank using
+        3. Advance points along each undecided cylinder using
            :meth:`get_next_points` and re-evaluate until all are classified or
            an early collision is detected.
         """
@@ -502,28 +501,28 @@ class MultipleCylinders:
         iteracion = 0
         iteration = list(iteracion*np.ones(len(self.tops)).astype(int))
         # indices to work with
-        working_indices = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+        working_indices = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
         
         list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances= self.compute_safe_spheres(self.tops, working_indices)
         
         # place the information in an iterable so that we can easilly change the info in the information matrix
         attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
         # modify the information
-        for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+        for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
             # we iterate over the attributes we want to modify
             # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
             information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[:, index_of_attribute] , attribute)]
-        # set shanks to colliding or noncolliding depending on the value of the first top
+        # set cylinders to colliding or noncolliding depending on the value of the first top
         for i, val in zip([0, -1], [True, False]):
-            information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_shank_colliding] = val
+            information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_cylinder_colliding] = val
         
-        while (np.any(information_matrix[:,index_of_is_shank_colliding] == '?') and np.all(information_matrix[:,index_of_is_shank_colliding] != True) )and iteracion < 100:
-            # hte loop iterates while there are shanks whose collidingness has not been decided yet and there are no colliding shanks found
+        while (np.any(information_matrix[:,index_of_is_cylinder_colliding] == '?') and np.all(information_matrix[:,index_of_is_cylinder_colliding] != True) )and iteracion < 100:
+            # hte loop iterates while there are cylinders whose collidingness has not been decided yet and there are no colliding cylinders found
             iteracion += 1
             
             # indices to work with
             #   they are selected to be those as not labeled as False yet. They need to be int.
-            working_indices      = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+            working_indices      = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
             # list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
             list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
             list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances = self.compute_safe_spheres(list_of_points_prev, working_indices)
@@ -531,16 +530,16 @@ class MultipleCylinders:
             # first of all, set the ones with -1 to False
             list_of_collision_index = list_of_collision_index.astype(int)
             if list_of_collision_index[list_of_collision_index == -1].tolist():
-                information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_shank_colliding] = False
+                information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_cylinder_colliding] = False
             
             if list_of_collision_index[list_of_collision_index == 0].tolist():
-                information_matrix[working_indices[list_of_collision_index == 0], index_of_is_shank_colliding] = True
+                information_matrix[working_indices[list_of_collision_index == 0], index_of_is_cylinder_colliding] = True
             
             # add now the information to every index
             iteration = list(iteracion*np.ones(len(list_of_points)).astype(int))
             attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
             # modify the information
-            for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+            for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
                 # we iterate over the attributes we want to modify
                 # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
                 information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[working_indices, index_of_attribute] , attribute)]
@@ -548,31 +547,31 @@ class MultipleCylinders:
         return (iteracion, information_matrix)
     
     # ## NOT USED
-    # def collision_detection_no_gaps_all_shanks(self):
+    # def collision_detection_no_gaps_all_cylinders(self):
     #     """
-    #     Conducts an exhaustive collision detection process without any gaps, iteratively assessing each shank's 
-    #     collision state until all shanks are evaluated or a colliding shank is found.
+    #     Conducts an exhaustive collision detection process without any gaps, iteratively assessing each cylinder's 
+    #     collision state until all cylinders are evaluated or a colliding cylinder is found.
 
-    #     This method initiates with the assumption that the collision state of each shank is unknown ('?').
-    #     Collision detection is based on the our definitions and propositions. The method updates shank states
+    #     This method initiates with the assumption that the collision state of each cylinder is unknown ('?').
+    #     Collision detection is based on the our definitions and propositions. The method updates cylinder states
     #     iteratively.
 
     #     Returns:
     #     -------
     #     tuple
     #         A tuple containing:
-    #         - int: The number of iterations it took to resolve the collision states of all shanks.
-    #         - np.ndarray: The updated information matrix detailing the current state of each shank, including whether 
+    #         - int: The number of iterations it took to resolve the collision states of all cylinders.
+    #         - np.ndarray: The updated information matrix detailing the current state of each cylinder, including whether 
     #                     it is colliding, non-colliding, or undetermined.
 
     #     Information Matrix Structure:
     #     -----------------------------
-    #     The information matrix contains several columns that store different types of data for each shank:
+    #     The information matrix contains several columns that store different types of data for each cylinder:
     #         0. Collision State ('?', True, False) - Initial unknown state '?', True for colliding, False for non-colliding.
-    #         1. Shank Index - Numeric index of the shank in the set.
-    #         2. Shank Bottom - 3D coordinates of the bottom point of the shank.
-    #         3. Shank Top - 3D coordinates of the top point of the shank.
-    #         4. List of Points - Dynamic list of points checked for collision along the shank.
+    #         1. cylinder Index - Numeric index of the cylinder in the set.
+    #         2. cylinder Bottom - 3D coordinates of the bottom point of the cylinder.
+    #         3. cylinder Top - 3D coordinates of the top point of the cylinder.
+    #         4. List of Points - Dynamic list of points checked for collision along the cylinder.
     #         5. List of Footpoints - Corresponding closest points on the mesh for each point checked.
     #         6. List of Safe Distances - Computed safe distances for each point to determine if it is within a safe buffer.
     #         7. Collision Indices - Dynamic list of collision results for each point checked.
@@ -580,18 +579,18 @@ class MultipleCylinders:
 
     #     Process:
     #     --------
-    #     1. Initializes the information matrix with default values for all shanks.
+    #     1. Initializes the information matrix with default values for all cylinders.
     #     2. Iteratively computes the safe distances and checks for collisions using `compute_safe_spheres`.
     #     3. Updates the information matrix with new data after each iteration, adjusting points based on their last known safe positions.
-    #     4. Continues until all shanks are confirmed as non colliding or a collision is found.
+    #     4. Continues until all cylinders are confirmed as non colliding or a collision is found.
 
     #     Notes:
     #     -----
-    #     - The method dynamically adjusts the points of evaluation along the shank based on previously 
+    #     - The method dynamically adjusts the points of evaluation along the cylinder based on previously 
     #       calculated safe distances.
-    #     - It terminates when all shanks are confirmed as non colliding or a collision is found.
-    #     - In the final result, only case where a shank's colliding state can be '?' is if there's a collision
-    #       in another shank and it has been detected.
+    #     - It terminates when all cylinders are confirmed as non colliding or a collision is found.
+    #     - In the final result, only case where a cylinder's colliding state can be '?' is if there's a collision
+    #       in another cylinder and it has been detected.
     #     """
 
     #     # initialization of the information_matrix
@@ -600,28 +599,28 @@ class MultipleCylinders:
     #     iteracion = 0
     #     iteration = list(iteracion*np.ones(len(self.tops)).astype(int))
     #     # indices to work with
-    #     working_indices = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+    #     working_indices = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
         
     #     list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances= self.compute_safe_spheres(self.tops, working_indices)
         
     #     # place the information in an iterable so that we can easilly change the info in the information matrix
     #     attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
     #     # modify the information
-    #     for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+    #     for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
     #         # we iterate over the attributes we want to modify
     #         # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
     #         information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[:, index_of_attribute] , attribute)]
-    #     # set shanks to colliding or noncolliding depending on the value of the first top
+    #     # set cylinders to colliding or noncolliding depending on the value of the first top
     #     for i, val in zip([0, -1], [True, False]):
-    #         information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_shank_colliding] = val
+    #         information_matrix[np.where(list_of_collision_index.astype(int) == i)[0].astype(int), index_of_is_cylinder_colliding] = val
         
-    #     while np.any(information_matrix[:,index_of_is_shank_colliding] == '?') and iteracion < 100:
-    #         # hte loop iterates while there are shanks whose collidingness has not been decided yet and there are no colliding shanks found
+    #     while np.any(information_matrix[:,index_of_is_cylinder_colliding] == '?') and iteracion < 100:
+    #         # hte loop iterates while there are cylinders whose collidingness has not been decided yet and there are no colliding cylinders found
     #         iteracion += 1
             
     #         # indices to work with
     #         #   they are selected to be those as not labeled as False yet. They need to be int.
-    #         working_indices      = information_matrix[information_matrix[:, index_of_is_shank_colliding] == '?'][:, index_of_shank_index].astype(int) 
+    #         working_indices      = information_matrix[information_matrix[:, index_of_is_cylinder_colliding] == '?'][:, index_of_cylinder_index].astype(int) 
     #         # list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
     #         list_of_points_prev = self.get_next_points(information_matrix=information_matrix, working_indices=working_indices)
     #         list_of_collision_index, list_of_points, list_of_footpoints, list_of_safe_distances = self.compute_safe_spheres(list_of_points_prev, working_indices)
@@ -629,16 +628,16 @@ class MultipleCylinders:
     #         # first of all, set the ones with -1 to False
     #         list_of_collision_index = list_of_collision_index.astype(int)
     #         if list_of_collision_index[list_of_collision_index == -1].tolist():
-    #             information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_shank_colliding] = False
+    #             information_matrix[np.array(working_indices)[list_of_collision_index == -1].astype(int), index_of_is_cylinder_colliding] = False
             
     #         if list_of_collision_index[list_of_collision_index == 0].tolist():
-    #             information_matrix[working_indices[list_of_collision_index == 0], index_of_is_shank_colliding] = True
+    #             information_matrix[working_indices[list_of_collision_index == 0], index_of_is_cylinder_colliding] = True
             
     #         # add now the information to every index
     #         iteration = list(iteracion*np.ones(len(list_of_points)).astype(int))
     #         attributes = [list_of_points, list_of_footpoints, list_of_safe_distances, list_of_collision_index.astype(int), iteration]
     #         # modify the information
-    #         for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_shank, index_of_list_of_iterations + 1), attributes):
+    #         for index_of_attribute, attribute in zip(range(index_of_list_of_points_in_cylinder, index_of_list_of_iterations + 1), attributes):
     #             # we iterate over the attributes we want to modify
     #             # what we do is: in the specified indices, the attribute is changed to the refreshed list with the extra information added
     #             information_matrix[working_indices, index_of_attribute] = [previous_list + [actual_value] for previous_list, actual_value in zip(information_matrix[working_indices, index_of_attribute] , attribute)]

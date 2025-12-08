@@ -28,6 +28,7 @@ h = 0.1*R
 m=0
 max_K = 100
 maximum_length = 100 # maximum total machining length
+geometry_name = 'propeller'
 
 body = trimesh.load('./models/propeller/body_for_machining.stl')
 full = trimesh.load('./models/propeller/full_for_machining.stl')
@@ -136,7 +137,7 @@ def objective_function_information(solution, K, maximum_length):
     r"""Return the objective function score and auxiliary metrics."""
     matrices = [solution[0], solution[1], solution[2]]
     machining_object.matrices = matrices
-    errors_per_vertex = machining_object.error_measure_per_vertex2()
+    errors_per_vertex = machining_object.error_measure_per_vertex()
     min_error, max_error = errors_per_vertex.min(), errors_per_vertex.max()
     mask_gauging_values = errors_per_vertex < -machining_object.machining_tolerance
     errors_per_vertex[mask_gauging_values] = -1000*errors_per_vertex[mask_gauging_values]
@@ -235,10 +236,10 @@ print('machining object definido\n')
 seed = 8
 popsize=48 # population size of each generation
 xdim=int(3*4*4) # number of variables to optimize: 3 four by four matrices plus the number of paths
-maxfeval=int(500*xdim) # maximum number of evaluations
+maxfeval=int(2*xdim) # maximum number of evaluations
 K = 80
 center = 0.5*np.array([1,1])
-for number_of_passes in [10, 20, 40]:
+for number_of_passes in [10]:
     matrices = [G, phi, theta]
     machining_object = MachiningParametersMesh(R = R,
                                     m =m,
@@ -253,7 +254,7 @@ for number_of_passes in [10, 20, 40]:
                                     n_shanks = 10)
     maximum_length = 3*number_of_passes
     for initial_vector_key in initial_vectors:
-        folder_to_store = main_folder + initial_vector_key + '/K' + str(K) +'/n_pass_' + str(number_of_passes) + '/'
+        folder_to_store = main_folder + geometry_name + '/' + initial_vector_key + '/K' + str(K) +'/n_passes_' + str(number_of_passes) + '/'
     
         if initial_vector_key == 'initial_vector2':
             pass

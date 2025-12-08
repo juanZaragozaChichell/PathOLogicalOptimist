@@ -42,6 +42,7 @@ The code expects the local modules (`point_milling_frontend*`, `point_milling_ba
 - Machining error evaluation is the main bottleneck; use modest surface resolution during optimization and increase it only for final validation.
 - If working with imported meshes (e.g., the propeller), avoid sharp edges: footpoints on very sharp features can be mislabeled as colliding or not due to checking with the normal vector.
 - CMA-ES iteration counts and populations (`maxfeval`, `popsize`, seeds) can be tuned to trade off runtime vs. search quality.
+- Although not necessary, it is convenient if the initial approximaiton is collision-free to ensure that the optimization process does not get stuck on a local minima of the objective function that happens to be colliding.
 
 ## Visual
 

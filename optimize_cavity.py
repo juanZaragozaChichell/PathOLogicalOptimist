@@ -204,14 +204,7 @@ np.random.seed(seed)
 Qs = []
 Q = np.tensordot(np.array([0,-0.1, 0.1, 0]), np.array([1,1,1,1]), axes=0)
 Qs.append(Q)
-Q = 0.1*np.array([[0,2,-2,0], [1,0, 0, 1], [-1,1, 0.5, 1], [0,0,0,0]])
-Q = Q+Q.T
-Qs.append(Q)
-Q = np.array([0*np.ones(4), 1.5*np.ones(4), -1.5*np.ones(4), 0.5*np.ones(4)])
-Q = Q + 0.5*np.random.rand(4,4)
-Q = 0.3*Q
-Qs.append(Q)
-names  = ['flying_carpet', 'manta_ray', 'cavity']
+names  = ['cavity']
 Qs_dict = {name:Q for name,Q in zip(names, Qs)}
 
 G = (1/3)*np.array([[0,0,0,0], [1,1,1,1], [2,2,2,2], [3,3,3,3]])
@@ -228,11 +221,11 @@ initial_vector2 = np.random.rand(len(initial_vector1))
 
 initial_vectors = {'initial_vector1':initial_vector1, 'initial_vector2':initial_vector2}
 
-for Q in tqdm(['flying_carpet']):
+for Q in tqdm(['cavity']):
     seed = 8
     popsize=48 # population size of each generation
     xdim=int(3*4*4) # number of variables to optimize: 3 four by four matrices plus the number of paths
-    maxfeval=int(200*xdim) # maximum number of evaluations
+    maxfeval=int(2*xdim) # maximum number of evaluations
     K = 60
     for number_of_passes in [10, 20, 40]:
         matrices = [G, phi, theta]
